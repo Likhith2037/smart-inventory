@@ -105,6 +105,7 @@
             </label>
             <button>Save account</button>
         </form>
+        <p id="user-status" role="status"></p>
         <div class="button-row">
             <button id="load-users" type="button" class="btn-secondary">List accounts and locations</button>
             <button id="load-audit" type="button" class="btn-secondary">Load recent audit events</button>
@@ -146,6 +147,7 @@ function clearWorkspace() {
     el("previous").disabled = true;
     el("next").disabled = true;
     for (const id of ["users-output", "audit-output", "helper-answer"]) setOutput(id, "");
+    el("user-status").textContent = "";
     el("rate-value").textContent = "";
     el("user-form").reset();
     if (el("edit").open) el("edit").close();
@@ -353,24 +355,32 @@ el("helper").onsubmit = e => {
 };
 el("user-form").onsubmit = e => {
     e.preventDefault();
+    const userStatus = el("user-status");
+    userStatus.textContent = "";
     const raw = Object.fromEntries(new FormData(e.currentTarget));
     const roleList = raw.roles.split(",").map(s => s.trim()).filter(Boolean);
     const locationTokens = raw.locations.split(",").map(s => s.trim()).filter(Boolean);
     run(async () => {
-        if (locationTokens.some(token => !/^\d+$/.test(token))) {
-            throw Error("Enter numeric location IDs separated by commas (use List accounts and locations to see IDs).");
+        try {
+            if (locationTokens.some(token => !/^\d+$/.test(token))) {
+                throw Error("Enter numeric location IDs separated by commas (use List accounts and locations to see IDs).");
+            }
+            const body = {
+                username: raw.username,
+                email: raw.email,
+                roles: roleList,
+                locations: locationTokens.map(Number),
+                active: raw.active === "true",
+            };
+            if (raw.password) body.password = raw.password;
+            await api("/api/admin/users/", payload("POST", body));
+            el("user-form").reset();
+            userStatus.textContent = "Account saved. Its sessions were revoked.";
+            say("Account saved. Its sessions were revoked.");
+        } catch (error) {
+            userStatus.textContent = error.message;
+            throw error;
         }
-        const body = {
-            username: raw.username,
-            email: raw.email,
-            roles: roleList,
-            locations: locationTokens.map(Number),
-            active: raw.active === "true",
-        };
-        if (raw.password) body.password = raw.password;
-        await api("/api/admin/users/", payload("POST", body));
-        el("user-form").reset();
-        say("Account saved. Its sessions were revoked.");
     });
 };
 el("load-users").onclick = () => run(async () => {
