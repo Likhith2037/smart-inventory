@@ -174,7 +174,8 @@ async function api(path, options = {}) {
     }
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw Error(data.detail || Object.values(data).flat().join(" ") || "Request failed.");
+        const flatten = v => Array.isArray(v) ? v.flatMap(flatten) : (v && typeof v === "object" ? Object.values(v).flatMap(flatten) : [String(v)]);
+        throw Error(data.detail || flatten(data).join(" ") || "Request failed.");
     }
     return response;
 }
