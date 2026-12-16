@@ -1,0 +1,48 @@
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${INVENTORY_DB_NAME:-inventory}
+      POSTGRES_USER: ${INVENTORY_DB_USER:-inventory_app}
+      POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD:?Set INVENTORY_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  migrate:
+    build: .
+    env_file: .env
+    environment: &app-environment
+      INVENTORY_DB_HOST: database
+      INVENTORY_MEDIA_ROOT: /app/media
+    command: python manage.py migrate --noinput
+    depends_on:
+      database:
+        condition: service_healthy
+  web:
+    build: .
+    env_file: .env
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - product-media:/app/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  scheduler:
+    build: .
+    env_file: .env
+    environment: *app-environment
+    command: python manage.py run_scheduler
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+volumes:
+  postgres-data:
+  product-media:

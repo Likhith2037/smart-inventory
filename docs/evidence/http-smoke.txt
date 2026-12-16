@@ -1,0 +1,12 @@
+Actual HTTP smoke on isolated SQLite, 15 December 2026. No real browser or PostgreSQL claim.
+GET /: 200
+GET /dashboard/: 200
+GET /orders/: 200
+GET /stock/1/: 200
+GET /api-docs/: 200
+POST /api/auth/login/: 200; session created
+GET /api/reports/stock.pdf: 200; sample saved
+GET /api/reports/stock.xlsx: 200; sample saved
+GET /api/schema/: 200; sample saved
+POST /api/chat/: authorized sample stock returned
+POST logout: 200; copied token replay: 401

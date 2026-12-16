@@ -1,0 +1,20 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "database": "SQLite for isolated tests; PostgreSQL unavailable",
+  "packages": {
+    "Django": "6.1.4",
+    "djangorestframework": "3.18.3",
+    "djangorestframework_simplejwt": "5.5.1",
+    "PyJWT": "2.15.1",
+    "python-dotenv": "1.2.4",
+    "Pillow": "13.0.0",
+    "reportlab": "4.4.10",
+    "openpyxl": "3.1.5",
+    "playwright": "1.62.0",
+    "pypdf": "6.21.4",
+    "psycopg": "3.3.10",
+    "gunicorn": "not installed in packaging runtime",
+    "sentry-sdk": "not installed in packaging runtime"
+  }
+}

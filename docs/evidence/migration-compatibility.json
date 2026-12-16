@@ -1,0 +1,57 @@
+[
+  {
+    "migration": "0001_initial.py",
+    "preserved": true,
+    "normalized_sha256": "5ad928fe354105a5c49db9a0ae8fad5247292f7cacc9a63bfb2cb48ab4cd83f4"
+  },
+  {
+    "migration": "0002_location.py",
+    "preserved": true,
+    "normalized_sha256": "ada8c2f49896f7cf2c9ad74c271b292637ce83d30bbc0f9eb8c6769b04dbf211"
+  },
+  {
+    "migration": "0003_stockbalance.py",
+    "preserved": true,
+    "normalized_sha256": "5197126dd51c2d283bdddf70803e42aa4bad3d418aa40c96ea617578dc09fd51"
+  },
+  {
+    "migration": "0004_stockmovement.py",
+    "preserved": true,
+    "normalized_sha256": "595dc6ac9425ba24fa4645b268374026af5da9f6deb1ca4870d6117e17050b3d"
+  },
+  {
+    "migration": "0005_locationassignment.py",
+    "preserved": true,
+    "normalized_sha256": "38fa50421983a55fddfaca89d50564a46b96164b4dcacb5664f2cab7d46fc02b"
+  },
+  {
+    "migration": "0006_product_is_archived.py",
+    "preserved": true,
+    "normalized_sha256": "9d0547f2019944a5f685e6212d673be420ea39d80a2034b3156ae23423ade34f"
+  },
+  {
+    "migration": "0007_stockbalance_reorder_threshold.py",
+    "preserved": true,
+    "normalized_sha256": "ebcf988baccf12901c7f80cb8025d137a1fb4f2ec4b16e7cbc4bd4c2e9101bd0"
+  },
+  {
+    "migration": "0008_product_image.py",
+    "preserved": true,
+    "normalized_sha256": "6512c97db7e1afa197fd49b898bfe55651d92cdbad8fd4dcdf2582dfb30ec0e9"
+  },
+  {
+    "migration": "0009_stock_receipt_import.py",
+    "preserved": true,
+    "normalized_sha256": "8b0f0bbaff96bc04a4e33440c2cac4f097f2741729842a35b98c8d84fb0208b1"
+  },
+  {
+    "migration": "0010_purchase_order.py",
+    "preserved": true,
+    "normalized_sha256": "5d0120839b4dd3d18cfce4707d406fbb2c6aca007a82c16425dab406d052bd51"
+  },
+  {
+    "migration": "__init__.py",
+    "preserved": true,
+    "normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

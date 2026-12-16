@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock detail</title>
+<style>
+:root{font:1rem/1.5 system-ui,sans-serif;color:#173532;background:#f2f6f5}body{margin:0}main{max-width:56rem;margin:2rem auto;padding:1rem}a{color:#006455}form{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin:1rem 0}input,button{font:inherit;padding:.55rem;border:1px solid #75908a;border-radius:.3rem}input{max-width:100%;box-sizing:border-box}button{background:#006455;color:white;cursor:pointer}button:disabled{opacity:.55}#stock{background:white;padding:1.2rem;border:1px solid #c7d9d4;border-radius:.6rem}img{max-width:100%;height:auto}#movements{overflow-wrap:anywhere}p[role=status]{min-height:1.5rem}:focus-visible{outline:3px solid #008576;outline-offset:2px}@media(max-width:36rem){main{margin:.5rem auto;padding:.75rem}form{align-items:stretch;flex-direction:column}form input,form button{width:100%}}
+</style></head>
+<body>
+    <main>
+    <p><a href="/">Inventory home and account controls</a></p>
+        <h1>Stock detail</h1>
+
+        <form id="login-form" method="post"
+              data-login-url="{% url 'login' %}"
+              data-stock-url="{% url 'stock-detail' balance_id %}">
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" required>
+
+            <label for="password">Password or PIN</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="current-password" required>
+
+            <button type="submit">Sign in and view stock</button>
+        </form>
+
+        <p id="status" role="status"></p>
+
+        <section id="stock" hidden>
+            <h2 id="product"></h2>
+            <p id="quantity"></p>
+            <img id="product-photo" hidden alt=""
+                 style="max-width:min(100%, 22rem); max-height:18rem; object-fit:contain;">
+            <h3>Recent movements</h3>
+            <ul id="movements"></ul>
+            <form id="issue-form" method="post"
+                  data-stock-movement
+                  data-url="{% url 'issue-stock' balance_id %}"
+                  data-pending="Issuing stock…"
+                  data-completed="Issued">
+                <label for="issue-quantity">Quantity to issue</label>
+                <input id="issue-quantity" name="quantity" type="number"
+                       min="1" step="1" required>
+                <button type="submit">Issue stock</button>
+            </form>
+
+            <form id="receipt-form" method="post"
+                  data-stock-movement
+                  data-url="{% url 'receive-stock' balance_id %}"
+                  data-pending="Receiving stock…"
+                  data-completed="Received">
+                <label for="receipt-quantity">Quantity to receive</label>
+                <input id="receipt-quantity" name="quantity" type="number"
+                       min="1" step="1" required>
+                <button type="submit">Receive stock</button>
+            </form>
+
+            <p id="movement-status" role="status"></p>
+        </section>
+    <p><button id="session-logout" type="button">Sign out of this page</button></p></main>
+
+<script>
+    const loginForm = document.querySelector("#login-form");
+    const movementForms = document.querySelectorAll("[data-stock-movement]");
+    const loginButton = loginForm.querySelector("button");
+    const loginStatus = document.querySelector("#status");
+    const movementStatus = document.querySelector("#movement-status");
+    const stock = document.querySelector("#stock");
+    const photo = document.querySelector("#product-photo");
+
+    let accessToken = null;
+    let operationReference = null;
+    let photoObjectUrl = null;
+
+    function clearPhoto() {
+        photo.hidden = true;
+        photo.removeAttribute("src");
+        if (photoObjectUrl) {
+            URL.revokeObjectURL(photoObjectUrl);
+            photoObjectUrl = null;
+        }
+    }
+
+    async function loadPhoto(imageUrl, productName) {
+        clearPhoto();
+        if (!imageUrl) {
+            return;
+        }
+        try {
+            const response = await fetch(imageUrl, { headers: authHeaders() });
+            if (response.ok) {
+                photoObjectUrl = URL.createObjectURL(await response.blob());
+                photo.alt = productName;
+                photo.src = photoObjectUrl;
+                photo.hidden = false;
+            }
+        } catch {
+            // The stock balance and movement controls remain usable.
+        }
+    }
+
+    function setBusy(busy) {
+        loginButton.disabled = busy;
+        for (const form of movementForms) {
+            form.querySelector("button").disabled = busy;
+        }
+    }
+
+    function authHeaders() {
+        return { Authorization: `Bearer ${accessToken}` };
+    }
+
+    async function loadStock() {
+        const response = await fetch(loginForm.dataset.stockUrl, {
+            headers: authHeaders(),
+        });
+
+        if (response.status === 403) {
+            throw new Error("You are not assigned to this location.");
+        }
+        if (!response.ok) {
+            throw new Error("Could not load this stock record.");
+        }
+
+        const data = await response.json();
+        document.querySelector("#product").textContent =
+            `${data.product} (${data.sku})`;
+        document.querySelector("#quantity").textContent =
+            `${data.location} — ${data.quantity} units available`;
+
+        const list = document.querySelector("#movements");
+        list.replaceChildren();
+
+        if (data.movements.length === 0) {
+            const item = document.createElement("li");
+            item.textContent = "No movements yet.";
+            list.append(item);
+        }
+
+        for (const movement of data.movements) {
+            const item = document.createElement("li");
+            const time = new Date(movement.created_at).toLocaleString();
+            item.textContent =
+                `${movement.movement_type}: ${movement.quantity} units by ` +
+                `${movement.actor__username} on ${time}`;
+            list.append(item);
+        }
+
+        stock.hidden = false;
+        await loadPhoto(data.image_url, data.product);
+    }
+
+    loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setBusy(true);
+        stock.hidden = true;
+        clearPhoto();
+        accessToken = null;
+        movementStatus.textContent = "";
+        for (const form of movementForms) {
+            form.reset();
+        }
+        loginStatus.textContent = "Signing in…";
+
+        try {
+            const response = await fetch(loginForm.dataset.loginUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: loginForm.elements.username.value,
+                    password: loginForm.elements.password.value,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error("Sign-in failed. Check your username and password.");
+            }
+
+            const { access } = await response.json();
+            accessToken = access;
+            await loadStock();
+            operationReference = null;
+            loginStatus.textContent = "";
+        } catch (error) {
+            accessToken = null;
+            loginStatus.textContent = error.message;
+        } finally {
+            loginForm.elements.password.value = "";
+            setBusy(false);
+        }
+    });
+
+    async function submitMovement(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const quantity = form.elements.quantity.valueAsNumber;
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+            movementStatus.textContent = "Enter a positive whole number.";
+            return;
+        }
+        if (!accessToken) {
+            stock.hidden = true;
+            loginStatus.textContent = "Sign in again.";
+            return;
+        }
+
+        setBusy(true);
+        operationReference = operationReference || crypto.randomUUID();
+        movementStatus.textContent = form.dataset.pending;
+        let movementSaved = false;
+
+        try {
+            const response = await fetch(form.dataset.url, {
+                method: "POST",
+                headers: {
+                    ...authHeaders(),
+                    "Idempotency-Key": operationReference,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ quantity }),
+            });
+
+            if (response.status === 401 || response.status === 403) {
+                accessToken = null;
+                stock.hidden = true;
+                clearPhoto();
+                loginStatus.textContent = "Sign in again to check your access.";
+                return;
+            }
+
+            if (response.status >= 500) {
+                throw new Error("Stock update could not be confirmed.");
+            }
+
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                operationReference = null;
+                movementStatus.textContent = error.detail || "Could not update stock.";
+                return;
+            }
+
+            movementSaved = true;
+            operationReference = null;
+            form.reset();
+            await loadStock();
+            const unit = quantity === 1 ? "unit" : "units";
+            movementStatus.textContent = `${form.dataset.completed} ${quantity} ${unit}.`;
+        } catch {
+            accessToken = null;
+            stock.hidden = true;
+            clearPhoto();
+            loginStatus.textContent = movementSaved
+                ? "Stock update saved. Sign in again to reload stock."
+                : "Stock update could not be confirmed. Sign in and check the balance before retrying.";
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    for (const form of movementForms) {
+        form.addEventListener("submit", submitMovement);
+    }
+
+    document.querySelector("#session-logout").addEventListener("click", async () => {
+        const currentToken = accessToken;
+        if (!currentToken) { location.reload(); return; }
+        try {
+            const response = await fetch("/api/auth/logout/", {
+                method: "POST", headers: { Authorization: `Bearer ${currentToken}` },
+            });
+            if (!response.ok && response.status !== 401) {
+                alert("Could not sign out. Check the connection and try again."); return;
+            }
+            accessToken = null;
+            location.reload();
+        } catch (error) { alert("Could not sign out. Check the connection and try again."); }
+    });
+</script>
+</body>
+</html>

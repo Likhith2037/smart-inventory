@@ -1,0 +1,79 @@
+name: Inventory checks
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: inventory_ci
+          POSTGRES_USER: inventory_ci
+          POSTGRES_PASSWORD: disposable-ci-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U inventory_ci -d inventory_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings_ci
+      DJANGO_SECRET_KEY: disposable-ci-key-not-for-production-729561
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: 127.0.0.1,localhost,testserver
+      INVENTORY_DB_NAME: inventory_ci
+      INVENTORY_DB_USER: inventory_ci
+      INVENTORY_DB_PASSWORD: disposable-ci-password
+      INVENTORY_DB_HOST: 127.0.0.1
+      PUBLIC_BASE_URL: http://127.0.0.1:8001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15'
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --noinput -v 2 > test-results.txt 2>&1
+      - run: python -m playwright install --with-deps chromium
+      - name: Seed disposable browser database
+        env:
+          DEMO_NORTH_PASSWORD: disposable-north-password-7239
+          DEMO_SOUTH_PASSWORD: disposable-south-password-8264
+          DEMO_MANAGER_PASSWORD: disposable-manager-password-7491
+          DEMO_VENDOR_PASSWORD: disposable-vendor-password-4491
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+          python manage.py setup_purchasing_demo --no-input
+          python manage.py seed_load
+      - name: Browser and load checks
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8001
+          E2E_BALANCE_ID: '1'
+          E2E_USERNAME: north_storekeeper
+          E2E_PASSWORD: disposable-north-password-7239
+          E2E_DENIED_USERNAME: south_storekeeper
+          E2E_DENIED_PASSWORD: disposable-south-password-8264
+          E2E_MANAGER_USERNAME: north_manager
+          E2E_MANAGER_PASSWORD: disposable-manager-password-7491
+          LOAD_USERNAME: ci_load
+          LOAD_PASSWORD: disposable-load-password-58391
+        run: |
+          python manage.py shell -c 'from django.contrib.auth import get_user_model; get_user_model().objects.create_superuser("ci_load", "load@example.invalid", "disposable-load-password-58391")'
+          gunicorn config.wsgi:application --bind 127.0.0.1:8001 --workers 2 --access-logfile - > server.log 2>&1 &
+          python scripts/wait_ready.py
+          python scripts/browser_e2e.py > browser-results.txt 2>&1
+          python scripts/load_test.py --base http://127.0.0.1:8001 --balance 2 --output load-results.json > load-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory-check-results
+          path: |
+            test-results.txt
+            browser-results.txt
+            load-results.json
+            load-results.txt
+            server.log

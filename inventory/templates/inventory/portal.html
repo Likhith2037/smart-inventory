@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Inventory</title>
+<style>
+:root{font:1rem/1.5 system-ui,sans-serif;color:#182f31;background:#f2f6f5}body{margin:0}main{max-width:76rem;margin:2rem auto;padding:0 1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}a{color:#006455}section{background:#fff;border:1px solid #ccdcd8;border-radius:.65rem;padding:1.2rem;margin:1rem 0}form{display:flex;gap:.65rem;flex-wrap:wrap;align-items:end}label{display:grid;gap:.2rem}input,select,button,textarea{font:inherit;padding:.5rem;border:1px solid #708684;border-radius:.3rem}button{background:#006455;color:white;cursor:pointer}button:disabled{opacity:.5}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #dce5e3}h1,h2{margin:.5rem 0}.scroll{overflow:auto}dialog{max-width:min(90vw,32rem)}:focus-visible{outline:3px solid #0b8e7e;outline-offset:2px}#status{min-height:1.5rem}
+</style>
+</head>
+<body><main>
+<h1>Smart Inventory</h1>
+<nav><a href="/dashboard/">Low stock, photos and CSV</a><a href="/orders/">Purchasing</a><a href="/api-docs/">API documentation</a></nav>
+<section>
+<form id="login"><label>Username<input name="username" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<p id="identity"></p><button id="logout" type="button" hidden>Sign out</button>
+<details><summary>Forgot password?</summary>
+<form id="request-reset"><label>Account email<input type="email" name="email" required></label><button>Send reset link</button></form>
+</details>
+</section>
+<p id="status" role="status"></p>
+<div id="workspace" hidden>
+<section><h2>Stock</h2>
+<form id="search"><label>Name or SKU<input name="search"></label><label>Location code<input name="location"></label>
+<label>Order<select name="ordering"><option value="product__name">Name A–Z</option><option value="-product__name">Name Z–A</option><option value="quantity">Quantity lowest first</option><option value="-quantity">Quantity highest first</option></select></label>
+<label>Show<select name="low_stock"><option value="">All active stock</option><option value="true">Low stock</option></select></label><button>Search</button></form>
+<div class="scroll"><table><thead><tr><th>SKU</th><th>Product</th><th>Location</th><th>Available</th><th>Threshold</th><th>Actions</th></tr></thead><tbody id="stock-rows"></tbody></table></div>
+<p id="empty" hidden>No matching stock.</p>
+<button id="previous" type="button">Previous</button><button id="next" type="button">Next</button>
+</section>
+<section id="manager" hidden><h2>Create product</h2>
+<form id="create-product"><label>SKU<input name="sku" maxlength="30" required></label><label>Name<input name="name" maxlength="100" required></label><label>Location code<input name="location" required></label><button>Create product</button></form>
+<h2>Reports</h2><p>Downloads use the filters currently selected above.</p>
+<button id="report-pdf" type="button">Download PDF</button><button id="report-xlsx" type="button">Download Excel</button>
+<h2>Currency reference</h2><button id="rate" type="button">Refresh USD to INR</button><p id="rate-value"></p>
+</section>
+<section><h2>Stock helper</h2><p>Ask about low stock, a product’s quantity, your product count, or your locations. Answers use fixed commands and your access permissions.</p>
+<form id="helper"><label>Question<input name="question" value="show low stock" maxlength="500" required></label><button>Ask</button></form><pre id="helper-answer" style="white-space:pre-wrap"></pre></section>
+<section id="administrator" hidden><h2>Accounts and location assignments</h2><p>Enter all roles and location IDs the account should have. Saving replaces its grants and revokes its sessions.</p>
+<form id="user-form"><label>Username<input name="username" required></label><label>Email<input name="email" type="email" required></label><label>Password for new account or reset<input name="password" type="password" autocomplete="new-password"></label><label>Roles separated by commas<input name="roles" placeholder="Manager" required></label><label>Location IDs separated by commas<input name="locations"></label><label>Account<select name="active"><option value="true">Active</option><option value="false">Inactive</option></select></label><button>Save account</button></form>
+<button id="load-users" type="button">List accounts and locations</button><pre id="users-output" style="white-space:pre-wrap"></pre>
+<button id="load-audit" type="button">Load recent audit events</button><pre id="audit-output" style="white-space:pre-wrap"></pre>
+</section>
+</div>
+<dialog id="edit"><form id="edit-form"><h2>Rename product</h2><label>Name<input name="name" maxlength="100" required></label><button>Save</button><button id="close-edit" type="button">Cancel</button></form></dialog>
+</main><script>
+const el=id=>document.getElementById(id);
+let token=null, roles=[],admin=false, page=null, previous=null,next=null, editing=null, busy=false;
+const message=el("status");
+function say(text){message.textContent=text;}
+function clearWorkspace(){
+ el("workspace").hidden=true;el("logout").hidden=true;el("identity").textContent="";
+ el("stock-rows").replaceChildren();
+ for(const id of ["users-output","audit-output","helper-answer","rate-value"])el(id).textContent="";
+ el("user-form").reset();el("edit").close();editing=null;page=null;previous=null;next=null;
+}
+async function api(path,options={}){
+ const response=await fetch(path,{...options,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(options.body?{"Content-Type":"application/json"}:{}),...options.headers}});
+ if(response.status===401 && token){token=null;clearWorkspace();say("Session ended. Sign in again.");}
+ if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.detail||Object.values(data).flat().join(" ")||"Request failed.");}
+ return response;
+}
+function payload(method,data){return{method,body:JSON.stringify(data)};}
+async function run(task){
+ if(busy)return;busy=true;
+ try{await task();}catch(error){say(error.message);}finally{busy=false;}
+}
+function filters(){return new URLSearchParams(new FormData(el("search")));}
+function button(label,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>run(action);return b;}
+async function loadStock(url){
+ const target=new URL("/api/stock/",location.href);target.search=url?new URL(url,location.href).search:filters().toString();
+ const data=await(await api(target)).json();page=data;previous=data.previous;next=data.next;
+ el("previous").disabled=!previous;el("next").disabled=!next;
+ el("empty").hidden=data.results.length>0;
+ const rows=data.results.map(item=>{
+ const tr=document.createElement("tr");
+ for(const value of [item.sku,item.name,item.location,item.quantity,item.threshold]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+ const td=document.createElement("td");const link=document.createElement("a");link.href="/stock/"+item.id+"/";link.textContent="View / move stock";td.append(link);
+ if(admin||roles.includes("Manager")){
+ td.append(button("Rename",async()=>{editing=item;el("edit-form").elements.name.value=item.name;el("edit").showModal();}));
+ td.append(button("Set threshold",async()=>{const value=prompt("Reorder threshold for "+item.sku,item.threshold);if(value===null)return;const threshold=Number(value);if(!value.trim()||!Number.isInteger(threshold)||threshold<0||threshold>2147483647)throw Error("Enter a whole number from 0 to 2147483647.");await api("/api/stock/"+item.id+"/threshold/",payload("PATCH",{reorder_threshold:threshold}));await loadStock();say("Threshold updated.");}));
+ td.append(button("Archive",async()=>{if(confirm("Archive "+item.sku+"? All balances must be zero.")){await api("/api/products/"+item.product_id+"/archive/",payload("POST",{}));await loadStock();say("Product archived.");}}));
+ td.append(button("Delete unused",async()=>{if(confirm("Delete "+item.sku+"? Stock and history must be empty.")){await api("/api/products/"+item.product_id+"/delete/",{method:"DELETE"});await loadStock();say("Unused product deleted.");}}));
+ }
+ tr.append(td);return tr;
+ });el("stock-rows").replaceChildren(...rows);
+}
+el("login").onsubmit=event=>{event.preventDefault();run(async()=>{
+ token=null;clearWorkspace();say("Signing in…");
+ const form=event.currentTarget;const data={username:form.elements.username.value,password:form.elements.password.value};form.elements.password.value="";
+ const login=await(await api("/api/auth/login/",payload("POST",data))).json();token=login.access;
+ const user=await(await api("/api/auth/me/")).json();roles=user.roles;admin=user.admin;
+ el("manager").hidden=!(admin||roles.includes("Manager"));el("administrator").hidden=!admin;
+ if(roles.includes("Vendor")&&!roles.includes("Manager")&&!admin){say("Use Purchasing to view your orders.");el("logout").hidden=false;return;}
+ await loadStock();el("workspace").hidden=false;el("logout").hidden=false;el("identity").textContent=user.username;say("Signed in.");
+ });};
+el("logout").onclick=()=>run(async()=>{await api("/api/auth/logout/",payload("POST",{}));token=null;clearWorkspace();say("Signed out.");});
+el("request-reset").onsubmit=e=>{e.preventDefault();const email=e.currentTarget.elements.email.value;run(async()=>{const result=await(await api("/api/auth/password-reset/",payload("POST",{email}))).json();say(result.detail);});};
+el("search").onsubmit=e=>{e.preventDefault();run(async()=>{await loadStock();say("Stock loaded.");});};
+el("previous").onclick=()=>run(()=>previous&&loadStock(previous));el("next").onclick=()=>run(()=>next&&loadStock(next));
+el("create-product").onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api("/api/products/",payload("POST",data));el("create-product").reset();await loadStock();say("Product created with zero stock.");});};
+el("close-edit").onclick=()=>el("edit").close();
+el("edit-form").onsubmit=e=>{e.preventDefault();const name=e.currentTarget.elements.name.value;run(async()=>{await api("/api/products/"+editing.product_id+"/",payload("PATCH",{name,version:editing.version}));el("edit").close();await loadStock();say("Product renamed.");});};
+for(const format of ["pdf","xlsx"])el("report-"+format).onclick=()=>run(async()=>{const response=await api("/api/reports/stock."+format+"?"+filters());const url=URL.createObjectURL(await response.blob());const link=document.createElement("a");link.href=url;link.download="stock-report."+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say("Report downloaded.");});
+el("rate").onclick=()=>run(async()=>{const data=await(await api("/api/integrations/currency/")).json();el("rate-value").textContent="1 USD = "+data.rate+" INR · "+data.provider+" · "+data.observed_date+(data.stale?" · Stale":"");});
+el("helper").onsubmit=e=>{e.preventDefault();const question=e.currentTarget.elements.question.value;run(async()=>{const data=await(await api("/api/chat/",payload("POST",{question}))).json();el("helper-answer").textContent=data.answer+"\n"+JSON.stringify(data.items||[],null,2);});};
+el("user-form").onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));data.roles=data.roles.split(",").map(s=>s.trim()).filter(Boolean);data.locations=data.locations.split(",").map(s=>s.trim()).filter(Boolean).map(Number);data.active=data.active==="true";if(!data.password)delete data.password;run(async()=>{await api("/api/admin/users/",payload("POST",data));el("user-form").reset();say("Account saved. Its sessions were revoked.");});};
+el("load-users").onclick=()=>run(async()=>{el("users-output").textContent=JSON.stringify(await(await api("/api/admin/users/")).json(),null,2);});
+el("load-audit").onclick=()=>run(async()=>{el("audit-output").textContent=JSON.stringify(await(await api("/api/admin/audit/")).json(),null,2);});
+</script></body></html>
