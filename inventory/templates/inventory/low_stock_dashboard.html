@@ -1,49 +1,8 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Low-stock dashboard</title>
-    <style>
-        :root {
-            color-scheme: light;
-            color: #172528;
-            background: #f3f7f6;
-            font: 1rem/1.5 system-ui, sans-serif;
-        }
-        body { margin: 0; }
-        main { width: min(56rem, calc(100% - 2rem)); margin: 3rem auto; }
-        h1 { margin: 0 0 1rem; line-height: 1.2; }
-        form, section {
-            padding: 1.25rem;
-            border: 1px solid #ccdcd8;
-            border-radius: .75rem;
-            background: #fff;
-        }
-        form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
-        label { display: grid; flex: 1 1 12rem; gap: .25rem; font-weight: 600; }
-        input, button { font: inherit; padding: .55rem .7rem; border-radius: .35rem; }
-        input { width: 100%; box-sizing: border-box; border: 1px solid #627676; }
-        button { border: 1px solid #00574d; color: white; background: #00574d; cursor: pointer; }
-        button:disabled { opacity: .5; cursor: default; }
-        :focus-visible { outline: 3px solid #087b70; outline-offset: 3px; }
-        #status { min-height: 1.5rem; }
-        .dashboard-tools { margin-top: 1rem; }
-        .dashboard-tools form { padding: 0; border: 0; }
-        .table-scroll { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        caption, th, td { padding: .55rem; text-align: left; }
-        caption { font-weight: 600; }
-        th { background: #eaf4f2; }
-        td { border-bottom: 1px solid #e0ebe8; }
-        nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-    </style>
-</head>
-<body>
-<main>
-    <p><a href="/">Inventory home and account controls</a></p>
-    <h1>Low-stock dashboard</h1>
-    <p><a href="{% url 'purchasing' %}">Demand forecast and purchase orders</a></p>
+{% extends "inventory/base.html" %}
+{% block title %}Low-stock dashboard · Smart Inventory{% endblock %}
+{% block content %}
+<h1>Low-stock dashboard</h1>
+<section>
     <form id="dashboard-login" method="post"
           data-login-url="{% url 'login' %}"
           data-stock-url="{% url 'low-stock' %}">
@@ -51,57 +10,63 @@
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button id="sign-in" type="submit">Sign in</button>
     </form>
-    <p id="status" role="status"></p>
+</section>
+<p id="status" role="status"></p>
 
-    <section id="stock-results" aria-label="Low-stock results" hidden>
-        <div class="table-scroll">
-            <table>
-                <caption>Items at or below the reorder threshold</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Product</th>
-                        <th scope="col">Location</th>
-                        <th scope="col">Available</th>
-                        <th scope="col">Reorder threshold</th>
-                    </tr>
-                </thead>
-                <tbody id="stock-rows"></tbody>
-            </table>
-        </div>
-        <nav aria-label="Page controls">
-            <button id="previous-page" type="button">Previous</button>
-            <button id="next-page" type="button">Next</button>
-        </nav>
-    </section>
-    <section id="photo-tools" class="dashboard-tools" hidden>
-        <h2>Product photo</h2>
-        <form id="photo-upload" method="post" enctype="multipart/form-data"
-              data-upload-url="{% url 'product-image-upload' %}">
-            <label>Product SKU <input name="sku" required maxlength="30"></label>
-            <label>JPEG or PNG, up to 2 MB
-                <input name="image" type="file" accept="image/jpeg,image/png" required>
-            </label>
-            <button id="upload-photo" type="submit">Upload photo</button>
-        </form>
-        <p id="photo-status" role="status"></p>
-    </section>
-    <section id="receipt-tools" class="dashboard-tools" hidden>
-        <h2>Bulk receive stock</h2>
-        <p>Use the CSV columns <code>sku,location,quantity</code>. If you retry,
-            keep the same delivery reference and CSV file.</p>
-        <form id="receipt-import" method="post" enctype="multipart/form-data"
-              data-import-url="{% url 'receipt-import' %}">
-            <label>Delivery reference
-                <input name="reference" required maxlength="64" placeholder="NORTH-DELIVERY-001">
-            </label>
-            <label>Receipt CSV
-                <input name="file" type="file" accept=".csv,text/csv" required>
-            </label>
-            <button id="import-receipts" type="submit">Import receipts</button>
-        </form>
-        <p id="receipt-status" role="status"></p>
-    </section>
-<p><button id="session-logout" type="button">Sign out of this page</button></p></main>
+<section id="stock-results" aria-label="Low-stock results" hidden>
+    <div class="table-scroll">
+        <table>
+            <caption>Items at or below the reorder threshold</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Available</th>
+                    <th scope="col">Reorder threshold</th>
+                </tr>
+            </thead>
+            <tbody id="stock-rows"></tbody>
+        </table>
+    </div>
+    <nav class="pager" aria-label="Page controls">
+        <button id="previous-page" type="button" class="btn-secondary">Previous</button>
+        <button id="next-page" type="button" class="btn-secondary">Next</button>
+    </nav>
+</section>
+
+<section id="photo-tools" class="dashboard-tools" hidden>
+    <h2>Product photo</h2>
+    <form id="photo-upload" method="post" enctype="multipart/form-data"
+          data-upload-url="{% url 'product-image-upload' %}">
+        <label>Product SKU <input name="sku" required maxlength="30"></label>
+        <label>JPEG or PNG, up to 2 MB
+            <input name="image" type="file" accept="image/jpeg,image/png" required>
+        </label>
+        <button id="upload-photo" type="submit">Upload photo</button>
+    </form>
+    <p id="photo-status" role="status"></p>
+</section>
+
+<section id="receipt-tools" class="dashboard-tools" hidden>
+    <h2>Bulk receive stock</h2>
+    <p class="muted">Use the CSV columns <code>sku,location,quantity</code>. If you retry,
+        keep the same delivery reference and CSV file.</p>
+    <form id="receipt-import" method="post" enctype="multipart/form-data"
+          data-import-url="{% url 'receipt-import' %}">
+        <label>Delivery reference
+            <input name="reference" required maxlength="64" placeholder="NORTH-DELIVERY-001">
+        </label>
+        <label>Receipt CSV
+            <input name="file" type="file" accept=".csv,text/csv" required>
+        </label>
+        <button id="import-receipts" type="submit">Import receipts</button>
+    </form>
+    <p id="receipt-status" role="status"></p>
+</section>
+
+<p><button id="session-logout" type="button" class="btn-secondary" hidden>Sign out of this page</button></p>
+{% endblock %}
+{% block scripts %}
 <script>
     const form = document.querySelector("#dashboard-login");
     const signIn = document.querySelector("#sign-in");
@@ -118,10 +83,21 @@
     const receiptForm = document.querySelector("#receipt-import");
     const importButton = document.querySelector("#import-receipts");
     const receiptStatus = document.querySelector("#receipt-status");
+    const logoutButton = document.querySelector("#session-logout");
 
     let accessToken = null;
     let previousPage = null;
     let nextPage = null;
+
+    function resetSignedOut() {
+        accessToken = null;
+        previousPage = null;
+        nextPage = null;
+        results.hidden = true;
+        photoTools.hidden = true;
+        receiptTools.hidden = true;
+        logoutButton.hidden = true;
+    }
 
     function setLoading(loading) {
         signIn.disabled = loading;
@@ -139,11 +115,11 @@
         });
 
         if (response.status === 401) {
-            accessToken = null;
+            resetSignedOut();
             throw new Error("Your sign-in expired. Sign in again.");
         }
         if (response.status === 403) {
-            accessToken = null;
+            resetSignedOut();
             throw new Error("Only managers can view the low-stock dashboard.");
         }
         if (!response.ok) {
@@ -175,14 +151,9 @@
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        accessToken = null;
-        previousPage = null;
-        nextPage = null;
-        results.hidden = true;
-        photoTools.hidden = true;
+        resetSignedOut();
         photoForm.reset();
         photoStatus.textContent = "";
-        receiptTools.hidden = true;
         receiptForm.reset();
         receiptStatus.textContent = "";
         setLoading(true);
@@ -207,6 +178,7 @@
             await loadStock();
             photoTools.hidden = false;
             receiptTools.hidden = false;
+            logoutButton.hidden = false;
         } catch (error) {
             status.textContent = error.message;
         } finally {
@@ -221,13 +193,6 @@
         try {
             await loadStock(pageUrl);
         } catch (error) {
-            if (!accessToken) {
-                results.hidden = true;
-                photoTools.hidden = true;
-                receiptTools.hidden = true;
-                previousPage = null;
-                nextPage = null;
-            }
             status.textContent = error.message;
         } finally {
             setLoading(false);
@@ -252,12 +217,7 @@
             });
             const data = await response.json().catch(() => ({}));
             if (response.status === 401) {
-                accessToken = null;
-                results.hidden = true;
-                photoTools.hidden = true;
-                receiptTools.hidden = true;
-                previousPage = null;
-                nextPage = null;
+                resetSignedOut();
                 status.textContent = "Your sign-in expired. Sign in again.";
                 return;
             }
@@ -287,12 +247,7 @@
             });
             const data = await response.json().catch(() => ({}));
             if (response.status === 401) {
-                accessToken = null;
-                results.hidden = true;
-                photoTools.hidden = true;
-                receiptTools.hidden = true;
-                previousPage = null;
-                nextPage = null;
+                resetSignedOut();
                 status.textContent = "Your sign-in expired. Sign in again.";
                 return;
             }
@@ -318,7 +273,7 @@
     previousButton.addEventListener("click", () => changePage(previousPage));
     nextButton.addEventListener("click", () => changePage(nextPage));
 
-    document.querySelector("#session-logout").addEventListener("click", async () => {
+    logoutButton.addEventListener("click", async () => {
         const currentToken = accessToken;
         if (!currentToken) { location.reload(); return; }
         try {
@@ -328,10 +283,9 @@
             if (!response.ok && response.status !== 401) {
                 alert("Could not sign out. Check the connection and try again."); return;
             }
-            accessToken = null;
+            resetSignedOut();
             location.reload();
         } catch (error) { alert("Could not sign out. Check the connection and try again."); }
     });
 </script>
-</body>
-</html>
+{% endblock %}

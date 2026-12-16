@@ -59,7 +59,7 @@ def deliver(notification):
         key = hashlib.sha256(notification.key.encode()).hexdigest()
         request = Request("https://api.resend.com/emails", data=payload, headers={
             "Authorization": "Bearer " + settings.EMAIL_API_KEY,
-            "Content-Type": "application/json", "Idempotency-Key": key, "User-Agent": "SmartInventory/1.0", "User-Agent": "SmartInventory/1.0",
+            "Content-Type": "application/json", "Idempotency-Key": key, "User-Agent": "SmartInventory/1.0",
         })
         with urlopen(request, timeout=10) as response:
             response.read(4096)

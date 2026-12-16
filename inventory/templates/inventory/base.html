@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <title>{% block title %}Smart Inventory{% endblock %}</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f2f6f5;
+            --surface: #ffffff;
+            --surface-alt: #eaf4f2;
+            --border: #ccdcd8;
+            --border-subtle: #dce5e3;
+            --border-input: #6f8784;
+            --ink: #172528;
+            --ink-muted: #465d5f;
+            --accent: #005c50;
+            --accent-hover: #00473e;
+            --focus: #087b70;
+            font: 1rem/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: var(--ink);
+            background: var(--bg);
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; }
+        main { width: min(72rem, calc(100% - 2rem)); margin: 2rem auto 3rem; }
+        h1, h2, h3 { margin: 0 0 .75rem; line-height: 1.25; }
+        h1 { font-size: 1.75rem; }
+        h2 { font-size: 1.25rem; }
+        h3 { font-size: 1.05rem; margin-top: 1rem; }
+        p { margin: 0 0 .85rem; }
+        p:last-child { margin-bottom: 0; }
+        a { color: var(--accent); text-underline-offset: .18em; }
+        a:hover { color: var(--accent-hover); }
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: .9em;
+            background: var(--surface-alt);
+            padding: .1rem .35rem;
+            border-radius: .25rem;
+        }
+        .site-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem 1.1rem;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            padding-bottom: .75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .site-nav a {
+            font-weight: 600;
+            text-decoration: none;
+            padding: .25rem .5rem;
+            border-radius: .35rem;
+        }
+        .site-nav a:hover { background: var(--surface-alt); text-decoration: underline; }
+        .site-nav a[aria-current="page"] {
+            background: var(--surface-alt);
+            color: var(--accent-hover);
+            text-decoration: underline;
+        }
+        .card, section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: .75rem;
+            padding: 1.25rem;
+            margin: 1rem 0;
+        }
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .75rem;
+            align-items: end;
+        }
+        .field, form label {
+            display: grid;
+            gap: .3rem;
+            flex: 1 1 12rem;
+            font-weight: 600;
+            font-size: .95rem;
+        }
+        input, select, button, textarea {
+            font: inherit;
+            padding: .55rem .7rem;
+            border: 1px solid var(--border-input);
+            border-radius: .35rem;
+            max-width: 100%;
+        }
+        input, select, textarea { width: 100%; background: var(--surface); color: var(--ink); }
+        button {
+            flex: 0 0 auto;
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+        button:disabled { opacity: .5; cursor: default; }
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--accent);
+            border-color: var(--border-input);
+        }
+        .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); color: var(--accent-hover); }
+        .button-row, .pager {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin-top: .85rem;
+        }
+        .scroll, .table-scroll { overflow-x: auto; margin-top: .75rem; }
+        table { width: 100%; border-collapse: collapse; }
+        caption, th, td { padding: .6rem .55rem; text-align: left; vertical-align: top; }
+        caption { font-weight: 600; color: var(--ink-muted); }
+        th { background: var(--surface-alt); font-weight: 600; border-bottom: 1px solid var(--border); }
+        td { border-bottom: 1px solid var(--border-subtle); }
+        td button { margin: 0; padding: .35rem .6rem; font-size: .9rem; }
+        .row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+        .status-msg, p[role="status"] { min-height: 1.5rem; margin: .75rem 0; color: var(--ink); font-weight: 500; }
+        .muted { color: var(--ink-muted); font-size: .95rem; }
+        .subblock { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
+        details { margin-top: .85rem; }
+        details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+        details form { margin-top: .75rem; }
+        dialog {
+            max-width: min(90vw, 32rem);
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: .75rem;
+            padding: 1.25rem;
+            background: var(--surface);
+            color: var(--ink);
+        }
+        dialog::backdrop { background: rgba(23, 37, 40, .45); }
+        pre {
+            background: var(--bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: .5rem;
+            padding: .75rem;
+            margin: .75rem 0 0;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: .9rem;
+        }
+        :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+        @media (max-width: 38rem) {
+            main { width: calc(100% - 1.25rem); margin: 1rem auto 2rem; }
+            .card, section { padding: 1rem; }
+            form { flex-direction: column; align-items: stretch; }
+            .field, form label { flex: 1 1 auto; }
+            form button { width: 100%; }
+        }
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+<main{% block main_attrs %}{% endblock %}>
+    <nav class="site-nav" aria-label="Primary">
+        <a href="/"{% if request.path == "/" %} aria-current="page"{% endif %}>Inventory home</a>
+        <a href="{% url 'dashboard' %}"{% if request.path == "/dashboard/" %} aria-current="page"{% endif %}>Low stock, photos and CSV</a>
+        <a href="{% url 'purchasing' %}"{% if request.path == "/orders/" %} aria-current="page"{% endif %}>Purchasing</a>
+        <a href="/api-docs/"{% if request.path == "/api-docs/" %} aria-current="page"{% endif %}>API documentation</a>
+    </nav>
+    {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

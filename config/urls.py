@@ -16,7 +16,7 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import path
 from django.views.generic import TemplateView
 from inventory.authentication import LoginView
@@ -43,7 +43,20 @@ def health(request):
     return JsonResponse({"status": "ok"})
 
 
+FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+    '<rect width="32" height="32" rx="7" fill="#006455"/>'
+    '<path d="M8 11.5L16 7l8 4.5v9L16 25l-8-4.5v-9zm8 1.8l5.5-3.1L16 7.1l-5.5 3.1L16 13.3z" fill="#fff"/>'
+    "</svg>"
+)
+
+
+def favicon(request):
+    return HttpResponse(FAVICON_SVG, content_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
 urlpatterns = [
+    path("favicon.ico", favicon, name="favicon"),
     path("api-docs/", api_docs.docs),
     path("api/schema/", api_docs.schema),
     path("", TemplateView.as_view(template_name="inventory/portal.html"), name="portal"),

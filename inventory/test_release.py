@@ -166,7 +166,7 @@ class ReleaseTests(APITestCase):
 
 
     def test_homepage_and_documented_routes_exist(self):
-        for path in ("/", "/api-docs/", "/api/schema/", "/dashboard/", "/orders/"):
+        for path in ("/", "/api-docs/", "/api/schema/", "/dashboard/", "/orders/", "/reset-password/", "/favicon.ico"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
         schema = self.client.get("/api/schema/").json()
         self.assertIn("/api/stock/{balance_id}/threshold/", schema["paths"])

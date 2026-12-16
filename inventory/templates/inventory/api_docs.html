@@ -1,33 +1,44 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inventory API documentation</title></head><body>
-<main style="max-width:65rem;margin:auto;font:1rem/1.5 system-ui">
-<a href="/">Inventory home</a><h1>API documentation</h1><p><a href="/api/schema/">OpenAPI JSON</a></p>
-<p>Send <code>Authorization: Bearer ACCESS_TOKEN</code> on protected requests. Login is rate limited to 10 requests/minute per IP, other API requests to 120/minute per authenticated user. Environment variables can change those limits. Request IDs are returned in <code>X-Request-ID</code>. Integer IDs belong to the database in the environment you use.</p>
-<table border="1" cellpadding="6"><thead><tr><th>Method and route</th><th>Body and behavior</th><th>Access</th></tr></thead><tbody>
-<tr><td>POST /api/auth/login/</td><td>JSON username,password → access/refresh. Access lasts 15 minutes. No refresh route is exposed.</td><td>Public</td></tr>
-<tr><td>POST /api/auth/logout/</td><td>Empty object. Revokes session immediately.</td><td>Signed in</td></tr>
-<tr><td>POST /api/auth/password-reset/</td><td>JSON email → generic acknowledgement. Delivery is queued.</td><td>Public</td></tr>
-<tr><td>POST /api/auth/password-reset/confirm/</td><td>JSON uid,token,password → password changed, sessions revoked.</td><td>Single-use reset link</td></tr>
-<tr><td>GET /api/stock/</td><td>search,location,low_stock=true,ordering,page. Paginated.</td><td>Assigned stock staff</td></tr>
-<tr><td>PATCH /api/stock/{id}/threshold/</td><td>JSON reorder_threshold, whole number ≥0.</td><td>Assigned Manager</td></tr>
-<tr><td>GET /api/stock/{id}/</td><td>Balance, image URL and last 20 movements.</td><td>Assigned stock staff</td></tr>
-<tr><td>POST /api/stock/{id}/issues/ or receipts/</td><td>JSON quantity as a positive integer. Send UUID Idempotency-Key for replay safety.</td><td>Assigned stock staff</td></tr>
-<tr><td>GET/POST /api/products/</td><td>GET search,ordering,page. POST JSON name,sku,location code creates zero stock.</td><td>Staff read, Manager create</td></tr>
-<tr><td>PATCH /api/products/{id}/</td><td>JSON name,version. Stale version returns 409. Legacy callers may omit version.</td><td>Manager with every carrying location</td></tr>
-<tr><td>DELETE /api/products/{id}/delete/</td><td>No body. Zero stock and no movements/orders required.</td><td>Manager with every carrying location</td></tr>
-<tr><td>POST /api/products/{id}/archive/</td><td>Empty object. Requires all balances zero. Retains history.</td><td>Manager with every carrying location</td></tr>
-<tr><td>POST /api/products/image/</td><td>Multipart sku,image. JPEG/PNG ≤2 MB and ≤2048px each dimension.</td><td>Manager</td></tr>
-<tr><td>GET /api/products/{id}/image/</td><td>Private image response.</td><td>Assigned staff</td></tr>
-<tr><td>POST /api/stock/receipt-imports/</td><td>Multipart reference,file; UTF-8 CSV sku,location,quantity; ≤128 KB/200 rows.</td><td>Manager, assigned locations</td></tr>
-<tr><td>GET /api/dashboard/low-stock/</td><td>Quantity ≤ threshold, active products, paginated.</td><td>Manager</td></tr>
-<tr><td>GET /api/reports/stock.pdf or stock.xlsx</td><td>search,location,low_stock filters. Private downloads.</td><td>Manager</td></tr>
-<tr><td>GET /api/integrations/currency/</td><td>USD/INR rate with provider, observation date, fetched time, stale/cached flags.</td><td>Manager</td></tr>
-<tr><td>POST /api/chat/</td><td>JSON question. Read-only assistant: low stock, stock of SKU, product count and locations. Fixed commands; no external model calls.</td><td>Assigned staff</td></tr>
-<tr><td>GET /api/forecasts/</td><td>7-day demand using 30-day issue average, incoming and reorder quantity.</td><td>Manager</td></tr>
-<tr><td>GET/POST /api/purchase-orders/</td><td>POST reference UUID,balance_id,vendor username,quantity.</td><td>Assigned Manager create, Manager/Vendor scoped list</td></tr>
-<tr><td>POST /api/purchase-orders/{id}/actions/</td><td>JSON action accept/decline/cancel/receive. Repeated receipt has one stock effect.</td><td>Own Vendor respond; assigned Manager cancel/receive</td></tr>
-<tr><td>GET/POST /api/admin/users/</td><td>POST username,email,password for new user,roles list,locations ID list,active boolean.</td><td>Admin</td></tr>
-<tr><td>GET /api/admin/audit/</td><td>Paginated actor/action/target/outcome/request ID.</td><td>Admin</td></tr>
-<tr><td>GET /api/health/ and ready/</td><td>Liveness and database readiness. Readiness returns 503 if unavailable.</td><td>Public</td></tr>
-</tbody></table>
-<p>Field errors return 400. Missing/expired/revoked credentials return 401, role/location denial 403 or a privacy-preserving 404, state conflicts 409, and repeated requests 429. Requests use JSON except file upload/import, which use multipart. CORS is disabled for external origins unless explicitly allowlisted. Cookie-based Django admin uses CSRF middleware.</p>
-</main></body></html>
+{% extends "inventory/base.html" %}
+{% block title %}API documentation · Smart Inventory{% endblock %}
+{% block content %}
+<h1>API documentation</h1>
+<section>
+    <p><a href="/api/schema/">OpenAPI JSON</a></p>
+    <p class="muted">Send <code>Authorization: Bearer ACCESS_TOKEN</code> on protected requests. Login is rate limited to 10 requests/minute per IP, other API requests to 120/minute per authenticated user. Environment variables can change those limits. Request IDs are returned in <code>X-Request-ID</code>. Integer IDs belong to the database in the environment you use.</p>
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr><th>Method and route</th><th>Body and behavior</th><th>Access</th></tr>
+            </thead>
+            <tbody>
+                <tr><td><code>POST /api/auth/login/</code></td><td>JSON username,password → access/refresh. Access lasts 15 minutes. No refresh route is exposed.</td><td>Public</td></tr>
+                <tr><td><code>POST /api/auth/logout/</code></td><td>Empty object. Revokes session immediately.</td><td>Signed in</td></tr>
+                <tr><td><code>POST /api/auth/password-reset/</code></td><td>JSON email → generic acknowledgement. Delivery is queued.</td><td>Public</td></tr>
+                <tr><td><code>POST /api/auth/password-reset/confirm/</code></td><td>JSON uid,token,password → password changed, sessions revoked.</td><td>Single-use reset link</td></tr>
+                <tr><td><code>GET /api/stock/</code></td><td>search,location,low_stock=true,ordering,page. Paginated.</td><td>Assigned stock staff</td></tr>
+                <tr><td><code>PATCH /api/stock/{id}/threshold/</code></td><td>JSON reorder_threshold, whole number ≥0.</td><td>Assigned Manager</td></tr>
+                <tr><td><code>GET /api/stock/{id}/</code></td><td>Balance, image URL and last 20 movements.</td><td>Assigned stock staff</td></tr>
+                <tr><td><code>POST /api/stock/{id}/issues/</code> or <code>receipts/</code></td><td>JSON quantity as a positive integer. Send UUID Idempotency-Key for replay safety.</td><td>Assigned stock staff</td></tr>
+                <tr><td><code>GET/POST /api/products/</code></td><td>GET search,ordering,page. POST JSON name,sku,location code creates zero stock.</td><td>Staff read, Manager create</td></tr>
+                <tr><td><code>PATCH /api/products/{id}/</code></td><td>JSON name,version. Stale version returns 409. Legacy callers may omit version.</td><td>Manager with every carrying location</td></tr>
+                <tr><td><code>DELETE /api/products/{id}/delete/</code></td><td>No body. Zero stock and no movements/orders required.</td><td>Manager with every carrying location</td></tr>
+                <tr><td><code>POST /api/products/{id}/archive/</code></td><td>Empty object. Requires all balances zero. Retains history.</td><td>Manager with every carrying location</td></tr>
+                <tr><td><code>POST /api/products/image/</code></td><td>Multipart sku,image. JPEG/PNG ≤2 MB and ≤2048px each dimension.</td><td>Manager</td></tr>
+                <tr><td><code>GET /api/products/{id}/image/</code></td><td>Private image response.</td><td>Assigned staff</td></tr>
+                <tr><td><code>POST /api/stock/receipt-imports/</code></td><td>Multipart reference,file; UTF-8 CSV sku,location,quantity; ≤128 KB/200 rows.</td><td>Manager, assigned locations</td></tr>
+                <tr><td><code>GET /api/dashboard/low-stock/</code></td><td>Quantity ≤ threshold, active products, paginated.</td><td>Manager</td></tr>
+                <tr><td><code>GET /api/reports/stock.pdf</code> or <code>stock.xlsx</code></td><td>search,location,low_stock filters. Private downloads.</td><td>Manager</td></tr>
+                <tr><td><code>GET /api/integrations/currency/</code></td><td>USD/INR rate with provider, observation date, fetched time, stale/cached flags.</td><td>Manager</td></tr>
+                <tr><td><code>POST /api/chat/</code></td><td>JSON question. Read-only assistant: low stock, stock of SKU, product count and locations. Fixed commands; no external model calls.</td><td>Assigned staff</td></tr>
+                <tr><td><code>GET /api/forecasts/</code></td><td>7-day demand using 30-day issue average, incoming and reorder quantity.</td><td>Manager</td></tr>
+                <tr><td><code>GET/POST /api/purchase-orders/</code></td><td>POST reference UUID,balance_id,vendor username,quantity.</td><td>Assigned Manager create, Manager/Vendor scoped list</td></tr>
+                <tr><td><code>POST /api/purchase-orders/{id}/actions/</code></td><td>JSON action accept/decline/cancel/receive. Repeated receipt has one stock effect.</td><td>Own Vendor respond; assigned Manager cancel/receive</td></tr>
+                <tr><td><code>GET/POST /api/admin/users/</code></td><td>POST username,email,password for new user,roles list,locations ID list,active boolean.</td><td>Admin</td></tr>
+                <tr><td><code>GET /api/admin/audit/</code></td><td>Paginated actor/action/target/outcome/request ID.</td><td>Admin</td></tr>
+                <tr><td><code>GET /api/health/</code> and <code>ready/</code></td><td>Liveness and database readiness. Readiness returns 503 if unavailable.</td><td>Public</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="muted" style="margin-top:.85rem">Field errors return 400. Missing/expired/revoked credentials return 401, role/location denial 403 or a privacy-preserving 404, state conflicts 409, and repeated requests 429. Requests use JSON except file upload/import, which use multipart. CORS is disabled for external origins unless explicitly allowlisted. Cookie-based Django admin uses CSRF middleware.</p>
+</section>
+{% endblock %}

@@ -1,90 +1,74 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Purchasing · Smart Inventory</title>
-    <style>
-        :root { font: 1rem/1.5 system-ui, sans-serif; color: #172528; background: #f3f7f6; }
-        body { margin: 0; }
-        main { width: min(68rem, calc(100% - 2rem)); margin: 2rem auto; }
-        section, #login-form { margin-block: 1rem; padding: 1.25rem; border: 1px solid #ccdcd8;
-            border-radius: .75rem; background: white; }
-        h1, h2 { margin: 0 0 .65rem; }
-        form { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
-        label { display: grid; gap: .25rem; }
-        button, input { padding: .45rem .65rem; font: inherit; border: 1px solid #617877;
-            border-radius: .35rem; }
-        button { background: #00574d; color: white; cursor: pointer; }
-        button:disabled { opacity: .5; cursor: default; }
-        td button { margin: .15rem; }
-        a { color: #00574d; }
-        :focus-visible { outline: 3px solid #087b70; outline-offset: 2px; }
-        .scroll { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: .5rem; text-align: left; border-bottom: 1px solid #e0ebe8; }
-        nav { margin-block: .75rem; }
-    </style>
-</head>
-<body>
-<main id="purchasing" data-login="{% url 'login' %}" data-forecast="{% url 'inventory-forecast' %}"
-      data-orders="{% url 'purchase-orders' %}"
-      data-action="{% url 'purchase-order-action' 0 %}">
-    <a href="{% url 'dashboard' %}">Low-stock dashboard</a>
-    <h1>Purchasing</h1>
+{% extends "inventory/base.html" %}
+{% block title %}Purchasing · Smart Inventory{% endblock %}
+{% block main_attrs %} id="purchasing" data-login="{% url 'login' %}" data-forecast="{% url 'inventory-forecast' %}" data-orders="{% url 'purchase-orders' %}" data-action="{% url 'purchase-order-action' 0 %}"{% endblock %}
+{% block content %}
+<h1>Purchasing</h1>
+<section>
     <form id="login-form" method="post">
         <label>Username <input name="username" autocomplete="username" required></label>
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button>Sign in</button>
     </form>
-    <p id="message" role="status"></p>
+</section>
+<p id="message" role="status"></p>
 
-    <section id="forecast-section" hidden>
-        <h2>Demand forecast</h2>
-        <p>Seven-day demand estimated from the last 30 days of issues. Reorder suggestions account for stock on hand, the reorder threshold, and open orders.</p>
-        <form id="forecast-search" method="get">
-            <label>Product name or SKU <input name="search"></label>
-            <button>Search</button>
+<section id="forecast-section" hidden>
+    <h2>Demand forecast</h2>
+    <p class="muted">Seven-day demand estimated from the last 30 days of issues. Reorder suggestions account for stock on hand, the reorder threshold, and open orders.</p>
+    <form id="forecast-search" method="get">
+        <label>Product name or SKU <input name="search"></label>
+        <button>Search</button>
+    </form>
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th><th>Location</th><th>Available</th><th>7-day demand</th>
+                    <th>Incoming</th><th>Suggested order</th><th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="forecast-rows"></tbody>
+        </table>
+    </div>
+    <p id="forecast-empty" class="muted" hidden>No matching products.</p>
+    <nav class="pager" aria-label="Forecast pages">
+        <button id="forecast-prev" type="button" class="btn-secondary">Previous</button>
+        <button id="forecast-next" type="button" class="btn-secondary">Next</button>
+    </nav>
+    <div id="order-setup" class="subblock" hidden>
+        <h2>Create purchase order</h2>
+        <p id="selection" class="muted"></p>
+        <form id="order-form" method="post">
+            <label>Vendor username <input name="vendor" placeholder="north_vendor" required maxlength="150"></label>
+            <label>Quantity <input name="quantity" type="number" min="1" max="2147483647" step="1" required></label>
+            <button>Send purchase order</button>
         </form>
-        <div class="scroll">
-            <table>
-                <thead><tr><th>Product</th><th>Location</th><th>Available</th><th>7-day demand</th>
-                    <th>Incoming</th><th>Suggested order</th><th>Action</th></tr></thead>
-                <tbody id="forecast-rows"></tbody>
-            </table>
-        </div>
-        <p id="forecast-empty" hidden>No matching products.</p>
-        <nav aria-label="Forecast pages">
-            <button id="forecast-prev" type="button">Previous</button>
-            <button id="forecast-next" type="button">Next</button>
-        </nav>
-        <div id="order-setup" hidden>
-            <h2>Create purchase order</h2>
-            <p id="selection"></p>
-            <form id="order-form" method="post">
-                <label>Vendor username <input name="vendor" placeholder="north_vendor" required maxlength="150"></label>
-                <label>Quantity <input name="quantity" type="number" min="1" max="2147483647" step="1" required></label>
-                <button>Send purchase order</button>
-            </form>
-        </div>
-    </section>
+    </div>
+</section>
 
-    <section id="orders-section" hidden>
-        <h2>Purchase orders</h2>
-        <div class="scroll">
-            <table>
-                <thead><tr><th>Order</th><th>Product</th><th>Location</th><th>Vendor</th>
-                    <th>Quantity</th><th>Status</th><th>Actions</th></tr></thead>
-                <tbody id="order-rows"></tbody>
-            </table>
-        </div>
-        <p id="orders-empty" hidden>No purchase orders yet.</p>
-        <nav aria-label="Order pages">
-            <button id="orders-prev" type="button">Previous</button>
-            <button id="orders-next" type="button">Next</button>
-        </nav>
-    </section>
-<p><button id="session-logout" type="button">Sign out of this page</button></p></main>
+<section id="orders-section" hidden>
+    <h2>Purchase orders</h2>
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Order</th><th>Product</th><th>Location</th><th>Vendor</th>
+                    <th>Quantity</th><th>Status</th><th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="order-rows"></tbody>
+        </table>
+    </div>
+    <p id="orders-empty" class="muted" hidden>No purchase orders yet.</p>
+    <nav class="pager" aria-label="Order pages">
+        <button id="orders-prev" type="button" class="btn-secondary">Previous</button>
+        <button id="orders-next" type="button" class="btn-secondary">Next</button>
+    </nav>
+</section>
+
+<p><button id="session-logout" type="button" class="btn-secondary" hidden>Sign out of this page</button></p>
+{% endblock %}
+{% block scripts %}
 <script>
     const byId = (id) => document.getElementById(id);
     const urls = byId("purchasing").dataset;
@@ -95,6 +79,7 @@
     const searchForm = byId("forecast-search");
     const orderForm = byId("order-form");
     const orderSetup = byId("order-setup");
+    const logoutButton = byId("session-logout");
     const labels = {accept: "Accept", decline: "Decline", cancel: "Cancel", receive: "Receive stock"};
     const statusLabels = {
         pending: "Pending vendor", accepted: "Accepted", declined: "Declined",
@@ -110,11 +95,18 @@
         orders: {previous: null, next: null},
     };
 
+    function resetSignedOut() {
+        token = null;
+        selection = null;
+        forecast.hidden = true;
+        orders.hidden = true;
+        orderSetup.hidden = true;
+        logoutButton.hidden = true;
+    }
+
     function showError(error) {
         if (error.status === 401 && token) {
-            token = null;
-            forecast.hidden = true;
-            orders.hidden = true;
+            resetSignedOut();
             message.textContent = "Your sign-in expired. Sign in again.";
             return;
         }
@@ -155,7 +147,10 @@
             row.append(cell);
         }
         const actions = document.createElement("td");
-        actions.append(...buttons);
+        const group = document.createElement("div");
+        group.className = "row-actions";
+        group.append(...buttons);
+        actions.append(group);
         row.append(actions);
         return row;
     }
@@ -225,12 +220,8 @@
     loginForm.addEventListener("submit", async event => {
         event.preventDefault();
         await run(async () => {
-            token = null;
+            resetSignedOut();
             query = "";
-            selection = null;
-            forecast.hidden = true;
-            orders.hidden = true;
-            orderSetup.hidden = true;
             searchForm.reset();
             orderForm.reset();
             const username = loginForm.elements.username.value;
@@ -244,6 +235,7 @@
             } catch (error) {
                 if (error.status !== 403) throw error;
             }
+            logoutButton.hidden = false;
             message.textContent = "";
         }, "Signing in…");
     });
@@ -295,7 +287,7 @@
         }
     }
 
-    document.querySelector("#session-logout").addEventListener("click", async () => {
+    logoutButton.addEventListener("click", async () => {
         const currentToken = token;
         if (!currentToken) { location.reload(); return; }
         try {
@@ -305,10 +297,9 @@
             if (!response.ok && response.status !== 401) {
                 alert("Could not sign out. Check the connection and try again."); return;
             }
-            token = null;
+            resetSignedOut();
             location.reload();
         } catch (error) { alert("Could not sign out. Check the connection and try again."); }
     });
 </script>
-</body>
-</html>
+{% endblock %}

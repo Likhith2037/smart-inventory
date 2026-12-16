@@ -8,11 +8,9 @@ Assuming the ZIP was saved in Downloads, run these PowerShell commands (no PS pr
 
 ```powershell
 Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\smart-inventory-final.zip" -DestinationPath "$env:USERPROFILE\smart-inventory-final"
-Set-Location "$env:USERPROFILE\smart-inventory-final\smart-inventory"
-
-Set-Location "C:\Users\gunda\Downloads\smart-inventory-final"
+Set-Location "$env:USERPROFILE\smart-inventory-final"
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt   
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 code .
 ```
 
